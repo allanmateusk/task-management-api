@@ -1,0 +1,61 @@
+@startuml task_management_data_model_proposed
+!include style.puml
+title Task Management - Modelo de Dados Proposto
+
+entity "user" as user {
+  * id : uuid <<PK>>
+  --
+  * username : varchar(256) <<UQ>>
+  * email : varchar(256) <<UQ>>
+  * password_hash : varchar(256)
+  * created_at : timestamptz
+  * updated_at : timestamptz
+}
+
+entity "task" as task {
+  * id : uuid <<PK>>
+  --
+  * user_id : uuid <<FK>>
+  * title : varchar(256)
+  description : varchar(512)
+  * status : varchar(50)
+  * expiration_date : timestamptz
+  * version : integer
+  * created_at : timestamptz
+  * updated_at : timestamptz
+}
+
+entity "outbox_event" as outbox {
+  * id : uuid <<PK>>
+  --
+  * aggregate_type : varchar(100)
+  * aggregate_id : uuid
+  * event_type : varchar(150)
+  * event_version : integer
+  * payload : jsonb
+  * occurred_at : timestamptz
+  published_at : timestamptz
+  attempts : integer
+}
+
+entity "processed_event" as processed {
+  * event_id : uuid <<PK>>
+  --
+  * consumer : varchar(150)
+  * processed_at : timestamptz
+}
+
+user ||--o{ task : possui
+task ||--o{ outbox : gera
+
+note right of task
+  user_id NOT NULL.
+  version suporta controle
+  de concorrencia otimista.
+end note
+
+note right of outbox
+  Outbox e gravado na mesma
+  transacao da alteracao.
+end note
+@enduml

@@ -1,0 +1,87 @@
+@startuml task_management_domain_classes_proposed
+!include style.puml
+title Task Management - Modelo de Dominio e Portas Propostas
+
+left to right direction
+
+package "Users Domain" {
+  class User <<aggregate root>> {
+    -id: UserId
+    -username: Username
+    -email: Email
+    -passwordHash: PasswordHash
+    +changeUsername(username)
+    +changeEmail(email)
+    +changePassword(hash)
+  }
+  class UserId <<value object>>
+  class Username <<value object>>
+  class Email <<value object>>
+  class PasswordHash <<value object>>
+}
+
+package "Tasks Domain" {
+  class Task <<aggregate root>> {
+    -id: TaskId
+    -ownerId: UserId
+    -title: TaskTitle
+    -description: string?
+    -status: TaskStatus
+    -expirationDate: Date
+    +start()
+    +complete()
+    +reopen()
+    +cancel()
+  }
+  enum TaskStatus {
+    TO_DO
+    IN_PROGRESS
+    DONE
+    CANCELLED
+  }
+  class TaskCreatedV1 <<integration event>> {
+    +eventId: UUID
+    +taskId: UUID
+    +recipientEmail: string
+    +recipientName: string
+    +taskTitle: string
+    +expirationDate: Date
+    +occurredAt: Date
+  }
+  class TaskId <<value object>>
+  class TaskTitle <<value object>>
+}
+
+package "Application Ports" {
+  interface UserRepositoryPort
+  interface TaskRepositoryPort
+  interface UserExistencePort
+  interface PasswordHasherPort
+  interface TaskEventPublisherPort
+  interface EmailSenderPort
+  interface ProcessedEventRepositoryPort
+}
+
+User *-- UserId
+User *-- Username
+User *-- Email
+User *-- PasswordHash
+Task *-- TaskId
+Task *-- TaskTitle
+Task --> TaskStatus
+Task --> UserId : referencia proprietario
+Task ..> TaskCreatedV1 : gera
+
+UserRepositoryPort ..> User
+TaskRepositoryPort ..> Task
+UserExistencePort ..> UserId
+PasswordHasherPort ..> PasswordHash
+TaskEventPublisherPort ..> TaskCreatedV1
+EmailSenderPort ..> TaskCreatedV1
+ProcessedEventRepositoryPort ..> TaskCreatedV1
+
+note bottom of Task
+  Transicoes de status sao
+  protegidas pelo agregado.
+end note
+@enduml

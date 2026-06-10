@@ -1,0 +1,96 @@
+@startuml task_management_components_proposed
+!include style.puml
+title Task Management - Componentes e Interfaces Propostas
+
+left to right direction
+
+package "Users Module" {
+  component "Users REST Adapter" as UsersRest
+  component "Users Application" as UsersApp
+  component "TypeORM User Repository" as UserRepo
+  component "Argon2 Password Hasher" as Hasher
+
+  interface "UserApi" as IUserApi
+  interface "UserExistencePort" as IUserExists
+  interface "UserRepositoryPort" as IUserRepo
+  interface "PasswordHasherPort" as IHasher
+
+  UsersRest ..> IUserApi
+  UsersApp o-- IUserApi
+  UsersApp o-- IUserExists
+  UsersApp ..> IUserRepo
+  UsersApp ..> IHasher
+  UserRepo o-- IUserRepo
+  Hasher o-- IHasher
+}
+
+package "Tasks Module" {
+  component "Tasks REST Adapter" as TasksRest
+  component "Tasks Application" as TasksApp
+  component "TypeORM Task Repository" as TaskRepo
+  component "TypeORM Outbox Adapter" as Outbox
+
+  interface "TaskApi" as ITaskApi
+  interface "TaskRepositoryPort" as ITaskRepo
+  interface "TaskEventPublisherPort" as IEventPublisher
+  interface "OutboxReaderPort" as IOutboxReader
+
+  TasksRest ..> ITaskApi
+  TasksApp o-- ITaskApi
+  TasksApp ..> IUserExists
+  TasksApp ..> ITaskRepo
+  TasksApp ..> IEventPublisher
+  TaskRepo o-- ITaskRepo
+  Outbox o-- IEventPublisher
+  Outbox o-- IOutboxReader
+}
+
+package "Notifications Module" {
+  component "Notification SQS Consumer" as Consumer
+  component "Notifications Application" as NotificationsApp
+  component "EmailJS Adapter" as EmailAdapter
+  component "Processed Events Repository" as ProcessedRepo
+
+  interface "TaskCreatedHandler" as ITaskCreatedHandler
+  interface "EmailSenderPort" as IEmailSender
+  interface "ProcessedEventRepositoryPort" as IProcessed
+
+  Consumer ..> ITaskCreatedHandler
+  NotificationsApp o-- ITaskCreatedHandler
+  NotificationsApp ..> IEmailSender
+  NotificationsApp ..> IProcessed
+  EmailAdapter o-- IEmailSender
+  ProcessedRepo o-- IProcessed
+}
+
+package "Messaging Infrastructure" {
+  component "Outbox Relay" as Relay
+  component "SQS Adapter" as SqsAdapter
+  interface "EventBrokerPort" as IEventBroker
+
+  Relay ..> IOutboxReader
+  Relay ..> IEventBroker
+  Consumer ..> IEventBroker
+  SqsAdapter o-- IEventBroker
+}
+
+UsersApp -[hidden]down-> TasksApp
+TasksApp -[hidden]down-> NotificationsApp
+NotificationsApp -[hidden]down-> Relay
+
+database "PostgreSQL" as Db
+queue "SQS FIFO + DLQ" as Queue
+cloud "EmailJS" as EmailJs
+
+UserRepo --> Db
+TaskRepo --> Db
+Outbox --> Db
+ProcessedRepo --> Db
+SqsAdapter --> Queue
+EmailAdapter --> EmailJs
+
+note bottom
+  Lollipop (o--) = interface fornecida.
+  Dependencia pontilhada = interface requerida.
+end note
+@enduml

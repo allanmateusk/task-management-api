@@ -1,0 +1,40 @@
+@startuml sequence_create_user_proposed
+!include style.puml
+title SD-01 - Criar Usuario (Arquitetura Proposta)
+
+actor Operador
+boundary "Users REST Adapter" as Rest
+control "CreateUser Use Case" as UseCase
+participant "PasswordHasherPort" as HasherPort <<port>>
+participant "Argon2 Adapter" as Hasher
+participant "UserRepositoryPort" as RepoPort <<port>>
+participant "TypeORM User Repository" as Repo
+database PostgreSQL
+
+Operador -> Rest : POST /users
+activate Rest
+Rest -> UseCase : execute(command)
+activate UseCase
+UseCase -> HasherPort : hash(password)
+HasherPort -> Hasher : hash(password)
+Hasher --> HasherPort : passwordHash
+HasherPort --> UseCase : passwordHash
+UseCase -> UseCase : User.create(...)
+UseCase -> RepoPort : save(user)
+RepoPort -> Repo : save(user)
+Repo -> PostgreSQL : INSERT user
+
+alt username ou email duplicado
+  PostgreSQL --> Repo : unique constraint error
+  Repo --> UseCase : UserAlreadyExists
+  UseCase --> Rest : conflito de dominio
+  Rest --> Operador : 409 Conflict
+else usuario criado
+  PostgreSQL --> Repo : commit
+  Repo --> UseCase : User
+  UseCase --> Rest : UserView
+  Rest --> Operador : 201 Created
+end
+deactivate UseCase
+deactivate Rest
+@enduml

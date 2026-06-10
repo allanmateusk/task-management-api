@@ -1,0 +1,54 @@
+@startuml task_management_architecture_proposed
+!include style.puml
+title Task Management - Arquitetura Proposta (Clean Architecture)
+
+left to right direction
+
+actor "Operador" as Operator
+component "Frontend React" as Frontend
+
+package "API - Monolito Modular" {
+  component "HTTP Adapters" as Http
+  component "Users Module\nApplication + Domain" as Users
+  component "Tasks Module\nApplication + Domain" as Tasks
+  component "Persistence Adapters\nTypeORM + Outbox" as Persistence
+}
+
+package "Processamento Assincrono" {
+  component "Outbox Relay" as Relay
+  component "Notification Worker\nIdempotent Consumer" as Worker
+  component "EmailJS Adapter" as EmailAdapter
+}
+
+database "PostgreSQL\nDados + Outbox + Idempotencia" as Postgres
+queue "SQS FIFO\nTaskCreatedV1" as Queue
+queue "SQS DLQ" as Dlq
+cloud "EmailJS" as EmailJs
+component "Observabilidade\nLogs + Metricas + Traces" as Observability
+
+Operator --> Frontend
+Frontend --> Http : HTTPS/JSON
+Http --> Users : UserApi
+Http --> Tasks : TaskApi
+Tasks ..> Users : UserExistencePort
+Users --> Persistence : UserRepositoryPort
+Tasks --> Persistence : TaskRepositoryPort\nTaskEventPublisherPort
+Persistence --> Postgres : transacao SQL
+
+Relay --> Postgres : le outbox
+Relay --> Queue : publica evento
+Queue --> Worker : entrega evento
+Queue --> Dlq : apos retries
+Worker --> Postgres : idempotencia
+Worker --> EmailAdapter : EmailSenderPort
+EmailAdapter --> EmailJs : HTTPS
+
+Http ..> Observability
+Relay ..> Observability
+Worker ..> Observability
+
+note bottom of Persistence
+  Tarefa e evento de outbox
+  sao gravados atomicamente.
+end note
+@enduml

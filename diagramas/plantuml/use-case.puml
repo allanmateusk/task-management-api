@@ -1,0 +1,53 @@
+@startuml task_management_use_cases_refactored
+!include style.puml
+title Task Management - Casos de Uso de Negocio
+
+left to right direction
+
+actor "Operador" as Operator
+actor "Usuario Responsavel" as Responsible
+actor "Provedor de Email" as EmailProvider
+
+rectangle "Task Management" {
+  package "Gestao de Usuarios" {
+    usecase "UC-01 Cadastrar usuario" as CreateUser
+    usecase "UC-02 Consultar usuarios" as ReadUsers
+    usecase "UC-03 Atualizar usuario" as UpdateUser
+    usecase "UC-04 Remover usuario" as DeleteUser
+  }
+
+  package "Gestao de Tarefas" {
+    usecase "UC-05 Criar tarefa" as CreateTask
+    usecase "UC-06 Consultar tarefas" as ReadTasks
+    usecase "UC-07 Atualizar tarefa" as UpdateTask
+    usecase "UC-08 Alterar estado da tarefa" as ChangeState
+    usecase "UC-09 Remover tarefa" as DeleteTask
+    usecase "UC-10 Consultar dashboard" as Dashboard
+  }
+
+  package "Notificacoes" {
+    usecase "UC-11 Notificar nova tarefa" as NotifyTask
+  }
+}
+
+Operator --> CreateUser
+Operator --> ReadUsers
+Operator --> UpdateUser
+Operator --> DeleteUser
+Operator --> CreateTask
+Operator --> ReadTasks
+Operator --> UpdateTask
+Operator --> ChangeState
+Operator --> DeleteTask
+Operator --> Dashboard
+
+CreateTask ..> NotifyTask : <<include>>
+NotifyTask --> Responsible
+NotifyTask --> EmailProvider
+
+note bottom of NotifyTask
+  Execucao assincrona e confiavel.
+  Detalhes de fila pertencem aos
+  diagramas de componentes/sequencia.
+end note
+@enduml

@@ -1,0 +1,49 @@
+@startuml communication_create_task_proposed
+!include style.puml
+title CD-01 - Comunicacao para Criar Tarefa (Arquitetura Proposta)
+
+top to bottom direction
+
+package "Entrada" {
+  object Operador
+  object "Tasks REST Adapter" as Rest
+}
+
+package "Aplicacao e Dominio" {
+  object "CreateTask Use Case" as UseCase
+  object "Task Aggregate" as Task
+}
+
+package "Portas Requeridas" {
+  object "UserExistencePort" as UserPort
+  object "TaskRepositoryPort" as TaskPort
+  object "TaskEventPublisherPort" as EventPort
+}
+
+package "Adaptadores de Saida" {
+  object "User Lookup Adapter" as UserAdapter
+  object "TypeORM Task Repository" as TaskAdapter
+  object "Outbox Adapter" as OutboxAdapter
+  object "PostgreSQL" as Db
+}
+
+Operador --> Rest : 1. POST /tasks
+Rest --> UseCase : 2. execute(command)
+UseCase --> UserPort : 3. exists(userId)
+UserPort --> UserAdapter : 3.1 consultar
+UserAdapter --> Db : 3.1.1 SELECT user
+UseCase --> Task : 4. create(command)
+UseCase --> TaskPort : 5. save(task)
+TaskPort --> TaskAdapter : 5.1 persistir
+TaskAdapter --> Db : 5.1.1 INSERT task
+UseCase --> EventPort : 6. append(TaskCreatedV1)
+EventPort --> OutboxAdapter : 6.1 persistir
+OutboxAdapter --> Db : 6.1.1 INSERT outbox
+UseCase --> Rest : 7. TaskView
+Rest --> Operador : 8. 201 Created
+
+note bottom of Db
+  INSERT task e INSERT outbox
+  participam da mesma transacao.
+end note
+@enduml

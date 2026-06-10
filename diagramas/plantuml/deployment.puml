@@ -1,0 +1,67 @@
+@startuml task_management_deployment_proposed
+!include style.puml
+title Task Management - Implantacao Proposta
+
+left to right direction
+
+cloud "Internet" {
+  actor "Operador" as Operator
+  cloud "EmailJS" as EmailJs
+}
+
+node "Estacao do Usuario" {
+  artifact "Browser" as Browser
+}
+
+node "Container Platform / Docker Compose" {
+  node "Frontend\nreplicas: N" {
+    artifact "React + Vite" as Frontend
+  }
+
+  node "API\nreplicas: N" {
+    artifact "NestJS REST API" as Api
+  }
+
+  node "Outbox Relay\nreplicas: 1..N" {
+    artifact "Outbox Publisher" as Relay
+  }
+
+  node "Notification Worker\nreplicas: N" {
+    artifact "SQS Consumer" as Worker
+  }
+
+  node "PostgreSQL" {
+    database "task_management\n+ outbox\n+ processed_event" as Db
+  }
+
+  node "LocalStack / AWS SQS" {
+    queue "task-created-v1.fifo" as Queue
+    queue "task-created-v1-dlq.fifo" as Dlq
+  }
+
+  node "Observability Stack" as ObservabilityNode {
+    artifact "Logs / Metrics / Traces" as Observability
+  }
+}
+
+Operator --> Browser
+Browser --> Frontend : HTTPS
+Frontend --> Api : REST/JSON
+Api --> Db : transacao SQL
+Relay --> Db : le/atualiza outbox
+Relay --> Queue : SendMessage
+Queue --> Worker : ReceiveMessage
+Worker --> Queue : DeleteMessage
+Queue --> Dlq : redrive apos retries
+Worker --> Db : idempotencia
+Worker --> EmailJs : HTTPS
+
+Api ..> Observability
+Relay ..> Observability
+Worker ..> Observability
+
+note bottom of Db
+  A tarefa e o evento de outbox
+  sao persistidos atomicamente.
+end note
+@enduml

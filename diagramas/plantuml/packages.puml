@@ -1,0 +1,68 @@
+@startuml task_management_packages_proposed
+!include style.puml
+title Task Management - Pacotes Propostos e Regra de Dependencia
+
+top to bottom direction
+
+package "apps" {
+  package "api" as ApiApp
+  package "outbox-relay" as RelayApp
+  package "notification-worker" as WorkerApp
+}
+
+package "src/modules/users" as Users {
+  package "infrastructure" as UsersInfra
+  package "application" as UsersApplication
+  package "domain" as UsersDomain
+}
+
+package "src/modules/tasks" as Tasks {
+  package "infrastructure" as TasksInfra
+  package "application" as TasksApplication
+  package "domain" as TasksDomain
+}
+
+package "src/modules/notifications" as Notifications {
+  package "infrastructure" as NotificationsInfra
+  package "application" as NotificationsApplication
+  package "domain" as NotificationsDomain
+}
+
+package "src/shared" {
+  package "infrastructure\nconfig, database, messaging, observability" as SharedInfra
+  package "domain\nIDs, DomainEvent, Result" as SharedDomain
+}
+
+ApiApp --> UsersInfra : compoe
+ApiApp --> TasksInfra : compoe
+RelayApp --> SharedInfra : compoe
+WorkerApp --> NotificationsInfra : compoe
+
+UsersInfra --> UsersApplication
+UsersApplication --> UsersDomain
+UsersApplication --> SharedDomain
+
+TasksInfra --> TasksApplication
+TasksApplication --> TasksDomain
+TasksApplication ..> UsersApplication : UserExistencePort
+TasksApplication --> SharedDomain
+
+NotificationsInfra --> NotificationsApplication
+NotificationsApplication --> NotificationsDomain
+NotificationsApplication --> SharedDomain
+
+UsersInfra --> SharedInfra
+TasksInfra --> SharedInfra
+NotificationsInfra --> SharedInfra
+
+note right of UsersDomain
+  Dominio nao depende
+  de NestJS, TypeORM
+  ou adaptadores.
+end note
+
+note right of TasksApplication
+  Dependencias entre modulos
+  ocorrem apenas por portas.
+end note
+@enduml

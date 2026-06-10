@@ -1,0 +1,58 @@
+@startuml sequence_create_task_proposed
+!include style.puml
+title SD-02 - Criar Tarefa e Notificar (Outbox Proposto)
+
+actor Operador
+boundary "Tasks REST Adapter" as Rest
+control "CreateTask Use Case" as CreateTask
+participant "UserExistencePort" as UserPort <<port>>
+participant "TaskRepositoryPort" as TaskPort <<port>>
+participant "TaskEventPublisherPort" as EventPort <<port>>
+database "PostgreSQL\nTask + Outbox" as Db
+control "Outbox Relay" as Relay
+queue "SQS FIFO" as Queue
+control "Notification Worker" as Worker
+participant "ProcessedEventRepositoryPort" as ProcessedPort <<port>>
+participant "EmailSenderPort" as EmailPort <<port>>
+participant EmailJS <<external>>
+
+Operador -> Rest : POST /tasks
+Rest -> CreateTask : execute(command)
+CreateTask -> UserPort : exists(userId)
+
+alt usuario inexistente
+  UserPort --> CreateTask : false
+  CreateTask --> Rest : UserNotFound
+  Rest --> Operador : 404 Not Found
+else usuario existente
+  UserPort --> CreateTask : true + snapshot minimo
+  CreateTask -> CreateTask : Task.create(...)
+  CreateTask -> TaskPort : save(task)
+  CreateTask -> EventPort : append(TaskCreatedV1)
+  group Mesma transacao
+    TaskPort -> Db : INSERT task
+    EventPort -> Db : INSERT outbox_event
+    Db --> CreateTask : COMMIT
+  end
+  CreateTask --> Rest : TaskView
+  Rest --> Operador : 201 Created
+end
+
+... processamento assincrono ...
+Relay -> Db : SELECT outbox nao publicado
+Relay -> Queue : SendMessage(TaskCreatedV1)
+Relay -> Db : marcar published_at
+Queue -> Worker : ReceiveMessage
+Worker -> ProcessedPort : alreadyProcessed(eventId)?
+
+alt evento ja processado
+  ProcessedPort --> Worker : true
+  Worker -> Queue : DeleteMessage
+else primeiro processamento
+  ProcessedPort --> Worker : false
+  Worker -> EmailPort : sendTaskCreated(event)
+  EmailPort -> EmailJS : HTTPS
+  Worker -> ProcessedPort : markProcessed(eventId)
+  Worker -> Queue : DeleteMessage
+end
+@enduml

@@ -1,0 +1,21 @@
+@startuml task_state_policy_proposed
+!include style.puml
+title Task Management - Politica Proposta de Estados da Tarefa
+
+[*] -down-> TO_DO : criar
+TO_DO -down-> IN_PROGRESS : iniciar
+IN_PROGRESS -down-> DONE : concluir
+DONE -up-> IN_PROGRESS : reabrir
+IN_PROGRESS -up-> TO_DO : pausar
+
+TO_DO -right-> CANCELLED : cancelar
+IN_PROGRESS -right-> CANCELLED : cancelar
+DONE -down-> [*] : arquivar
+CANCELLED -down-> [*] : arquivar
+
+note bottom of IN_PROGRESS
+  Transicoes sao validadas pelo agregado Task.
+  Tarefa vencida e uma condicao calculada pela data,
+  nao necessariamente um estado persistido.
+end note
+@enduml

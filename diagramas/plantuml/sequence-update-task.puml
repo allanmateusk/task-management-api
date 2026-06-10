@@ -1,0 +1,43 @@
+@startuml sequence_update_task_proposed
+!include style.puml
+title SD-03 - Alterar Estado da Tarefa (Politica Proposta)
+
+actor Operador
+boundary "Tasks REST Adapter" as Rest
+control "ChangeTaskStatus Use Case" as UseCase
+participant "TaskRepositoryPort" as RepoPort <<port>>
+participant "Task Aggregate" as Task
+database PostgreSQL
+
+Operador -> Rest : PATCH /tasks/:id/status
+Rest -> UseCase : execute(taskId, targetStatus, version)
+UseCase -> RepoPort : findById(taskId)
+RepoPort -> PostgreSQL : SELECT task
+
+alt tarefa inexistente
+  PostgreSQL --> UseCase : not found
+  UseCase --> Rest : TaskNotFound
+  Rest --> Operador : 404 Not Found
+else tarefa encontrada
+  PostgreSQL --> UseCase : Task
+  UseCase -> Task : transitionTo(targetStatus)
+  alt transicao invalida
+    Task --> UseCase : InvalidTaskTransition
+    UseCase --> Rest : erro de dominio
+    Rest --> Operador : 422 Unprocessable Entity
+  else transicao valida
+    Task --> UseCase : estado alterado
+    UseCase -> RepoPort : save(task, expectedVersion)
+    RepoPort -> PostgreSQL : UPDATE ... WHERE version = expectedVersion
+    alt conflito de concorrencia
+      PostgreSQL --> UseCase : 0 rows updated
+      UseCase --> Rest : ConcurrencyConflict
+      Rest --> Operador : 409 Conflict
+    else atualizado
+      PostgreSQL --> UseCase : commit
+      UseCase --> Rest : TaskView
+      Rest --> Operador : 200 OK
+    end
+  end
+end
+@enduml
